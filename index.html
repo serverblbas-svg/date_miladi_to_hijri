@@ -1,92 +1,245 @@
 <!DOCTYPE html>
 <html lang="ckb" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <title>vMix Ticker</title>
-    <style>
-        body {
-            margin: 0;
-            padding: 0;
-            background-color: transparent;
-            font-family: 'NRT Bold', 'Noto Sans Arabic', sans-serif;
-            overflow: hidden;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rotating Clock, Miladi & Hijri - vMix</title>
 
-        .ticker-container {
-            width: 1920px; /* قەبارەی شاشە بۆ vMix */
-            height: 80px;
-            background: linear-gradient(90deg, rgba(15,15,15,0.95) 0%, rgba(35,35,35,0.95) 100%);
-            display: flex;
-            align-items: center;
-            border-bottom: 4px solid #ff9900;
-            border-top: 2px solid #444;
-            box-sizing: border-box;
-            position: relative;
-        }
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
 
-        .ticker-title {
-            background-color: #ff9900;
-            color: #000;
-            height: 100%;
-            display: flex;
-            align-items: center;
-            padding: 0 30px;
-            font-size: 28px;
-            font-weight: bold;
-            z-index: 10;
-            box-shadow: 5px 0px 15px rgba(0,0,0,0.5);
-        }
+html, body {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    font-family: Arial, Helvetica, sans-serif;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+}
 
-        .ticker-wrap {
-            overflow: hidden;
-            white-space: nowrap;
-            flex-grow: 1;
-            position: relative;
-        }
+.clock-widget-container {
+    position: fixed;
+    top: 50px;
+    left: 50px;
+    z-index: 9999;
+}
 
-        .ticker-move {
-            display: inline-block;
-            animation: ticker 25s linear infinite;
-            padding-left: 100%;
-        }
+.clock-box {
+    width: 390px;
+    padding: 12px 20px;
+    border: 1px solid #14264b;
+    border-radius: 10px;
+    background: linear-gradient(160deg, #06132d 0%, #026914 100%);
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 5px;
+    overflow: hidden;
+}
 
-        .ticker-item {
-            display: inline-block;
-            color: #ffffff;
-            font-size: 26px;
-            padding: 0 40px;
-        }
+.display-row {
+    width: 100%;
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    white-space: nowrap;
+    line-height: 1.25;
+    font-size: 28px;
+    font-weight: 800;
+    font-family: Arial, Helvetica, sans-serif;
+    transition: transform 0.28s ease, opacity 0.28s ease;
+    transform: translateY(0);
+    opacity: 1;
+}
 
-        .ticker-item span {
-            color: #ff9900;
-            font-weight: bold;
-            margin-left: 10px;
-        }
+/* دۆخی دەرچوون بەرەو سەرەوە */
+.slide-out-up {
+    transform: translateY(-24px);
+    opacity: 0;
+}
 
-        @keyframes ticker {
-            0% {
-                transform: translate3d(0, 0, 0);
-            }
-            100% {
-                transform: translate3d(-100%, 0, 0);
-            }
-        }
-    </style>
+/* ئامادەکاری بۆ هاتنەژوورەوە لە خوارەوە بۆ سەرەوە */
+.slide-prepare-bottom {
+    transition: none !important;
+    transform: translateY(24px);
+    opacity: 0;
+}
+
+.time-style {
+    direction: ltr;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 1.2px;
+}
+
+.zone-label {
+    font-size: 22px;
+    font-weight: 700;
+    color: #9fc5e9;
+    letter-spacing: 0.5px;
+}
+
+.miladi-style {
+    color: #dceeff;
+}
+
+.hijri-style {
+    color: #ffd700;
+}
+
+.mark-label {
+    font-size: 22px;
+    font-weight: 700;
+    color: #ffd700;
+}
+</style>
 </head>
+
 <body>
 
-    <div class="ticker-container">
-        <div class="ticker-title">بەرنامەکانی ئەمشەو</div>
-        <div class="ticker-wrap">
-            <div class="ticker-move">
-                <div class="ticker-item"><span>٠٦:٠٠ م:</span> بەرنامەی منداڵان</div>
-                <div class="ticker-item"><span>٠٧:٠٠ م:</span> هەواڵەکان و ڕووداوە ڕۆژانەکان</div>
-                <div class="ticker-item"><span>٠٨:٠٠ م:</span> حیوانات (گیانەوەرە کێوییەکان)</div>
-                <div class="ticker-item"><span>٠٩:٠٠ م:</span> دراماى تایبەت</div>
-                <div class="ticker-item"><span>١٠:٠٠ م:</span> ژیانی لادێ (حياة القرية)</div>
-            </div>
+<div class="clock-widget-container">
+    <div class="clock-box" id="clockBox">
+        <div class="display-row" id="displayRow">
+            <span id="mainContent">--</span>
+            <span id="subLabel"></span>
         </div>
     </div>
+</div>
+
+<script>
+const KURDISH_MONTHS = [
+    "کانوونی دووەم", "شوبات", "ئازار", "نیسان",
+    "ئایار", "حوزەیران", "تەممووز", "ئاب",
+    "ئەیلوول", "تشرینی یەکەم", "تشرینی دووەم", "کانوونی یەکەم"
+];
+
+// 0 = سعات | 1 = میلادی (م) | 2 = هیجری
+let currentIndex = 0;
+let isAnimating = false;
+
+function getBaghdadParts(dateObj) {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Baghdad",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+    }).formatToParts(dateObj);
+
+    const map = {};
+    for (const p of parts) {
+        if (p.type !== "literal") map[p.type] = p.value;
+    }
+    return map;
+}
+
+function formatHijriDate(dateObj) {
+    try {
+        return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", {
+            timeZone: "Asia/Baghdad",
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        }).format(dateObj);
+    } catch (e) {
+        return new Intl.DateTimeFormat("en-TN-u-ca-islamic", {
+            timeZone: "Asia/Baghdad",
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        }).format(dateObj);
+    }
+}
+
+function renderCurrentSlide() {
+    const now = new Date();
+    const baghdad = getBaghdadParts(now);
+
+    const rowEl = document.getElementById("displayRow");
+    const mainEl = document.getElementById("mainContent");
+    const subEl = document.getElementById("subLabel");
+
+    rowEl.classList.remove("time-style", "miladi-style", "hijri-style");
+    mainEl.className = "";
+    subEl.className = "";
+    subEl.textContent = "";
+
+    if (currentIndex === 0) {
+        // ١. سعات
+        const h24 = Number(baghdad.hour);
+        const min = baghdad.minute;
+        const sec = baghdad.second;
+        const ampm = h24 >= 12 ? "PM" : "AM";
+        let h12 = h24 % 12;
+        h12 = h12 ? h12 : 12;
+
+        rowEl.classList.add("time-style");
+        mainEl.textContent = `${String(h12).padStart(2, "0")}:${min}:${sec} ${ampm}`;
+        subEl.textContent = "EBL";
+        subEl.classList.add("zone-label");
+    } else if (currentIndex === 1) {
+        // ٢. میلادی بە نیشانەی م
+        const monthIndex = Number(baghdad.month) - 1;
+        const day = Number(baghdad.day);
+        const year = Number(baghdad.year);
+
+        rowEl.classList.add("miladi-style");
+        mainEl.textContent = `${day} ${KURDISH_MONTHS[monthIndex]} ${year}`;
+        subEl.textContent = "م";
+        subEl.classList.add("mark-label");
+    } else {
+        // ٣. هیجری
+        rowEl.classList.add("hijri-style");
+        mainEl.textContent = formatHijriDate(now);
+    }
+}
+
+function switchNextSlide() {
+    if (isAnimating) return;
+    isAnimating = true;
+
+    const rowEl = document.getElementById("displayRow");
+    rowEl.classList.add("slide-out-up");
+
+    setTimeout(() => {
+        currentIndex = (currentIndex + 1) % 3;
+        renderCurrentSlide();
+
+        rowEl.classList.remove("slide-out-up");
+        rowEl.classList.add("slide-prepare-bottom");
+
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                rowEl.classList.remove("slide-prepare-bottom");
+                setTimeout(() => {
+                    isAnimating = false;
+                }, 280);
+            });
+        });
+    }, 280);
+}
+
+renderCurrentSlide();
+setInterval(() => {
+    if (currentIndex === 0 && !isAnimating) {
+        renderCurrentSlide();
+    }
+}, 1000);
+
+setInterval(switchNextSlide, 5000);
+</script>
 
 </body>
 </html>
